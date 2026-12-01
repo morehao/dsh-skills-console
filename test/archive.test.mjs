@@ -116,10 +116,33 @@ test('extractTarball 文件数超限时拒绝', async () => {
   const root = tempDir();
   try {
     const tarball = writeTarFixture(root, safeEntries());
-    await expectArchiveError(
+    await assert.rejects(
       extractTarball({ tarball, dest: path.join(root, 'out'), maxFiles: 2 }),
-      'too-many-files',
+      (error) => {
+        assert.ok(error instanceof ArchiveError);
+        assert.equal(error.code, 'too-many-files');
+        // 诊断字段：实际文件数与上限都要回传，便于前端/日志定位
+        assert.equal(error.files, 3);
+        assert.equal(error.maxFiles, 2);
+        return true;
+      },
     );
+  } finally {
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+});
+
+test('extractTarball 调高 maxFiles 后可放下超默认上限的归档', async () => {
+  const root = tempDir();
+  try {
+    const entries = [{ name: 'repo-main', type: 'dir' }];
+    for (let index = 0; index < 30; index += 1) {
+      entries.push({ name: `repo-main/f${index}.txt`, content: String(index) });
+    }
+    const tarball = writeTarFixture(root, entries);
+    const dest = path.join(root, 'out');
+    const result = await extractTarball({ tarball, dest, maxFiles: 50 });
+    assert.equal(result.files, 30);
   } finally {
     fs.rmSync(root, { recursive: true, force: true });
   }

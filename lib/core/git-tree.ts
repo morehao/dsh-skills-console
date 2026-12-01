@@ -51,6 +51,10 @@ function compareEntries(left, right) {
 }
 
 function modeOf(stat) {
+  // Windows 不保留可靠的可执行位（stat.mode 恒无 0o111），本地永远算成 100644。
+  // 若上游把文件标成 100755，两侧 SHA 会不一致导致 strict 更新必然 tree-mismatch。
+  // 故在 win32 上让两侧都退化为普通文件 mode，只比内容 + 结构。
+  if (process.platform === 'win32') return MODE_FILE;
   return (stat.mode & 0o111) !== 0 ? MODE_EXEC : MODE_FILE;
 }
 
@@ -117,6 +121,8 @@ function normalizeEntryMode(entry) {
   if (entry.type === 'tree') return MODE_DIR;
   if (entry.type === 'commit') return '160000';
   const mode = String(entry.mode || '');
+  // win32 上本地 modeOf() 退化为 100644，这里必须同步退化，否则上游 100755 的仓库永远对不上。
+  if (process.platform === 'win32' && (mode === '100755' || mode === '100644')) return MODE_FILE;
   if (mode === '100755' || mode === '120000' || mode === '100644') return mode;
   // GitHub 对普通文件报 `100644`；缺失/未知时按普通文件处理，与本地 hashDir 一致。
   return MODE_FILE;

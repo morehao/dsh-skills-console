@@ -165,11 +165,28 @@ test('treeShaFromEntries 与 gitTreeSha 一致（磁盘 vs GitHub 扁平条目�
 test('treeShaFromEntries 认 GitHub 的 100755 / 120000 mode，且拒绝坏 sha', () => {
   const regular = [{ path: 'SKILL.md', type: 'blob', mode: '100644', sha: '1'.repeat(40) }];
   const exec = [{ path: 'SKILL.md', type: 'blob', mode: '100755', sha: '1'.repeat(40) }];
-  assert.notEqual(treeShaFromEntries(regular), treeShaFromEntries(exec));
+  if (process.platform === 'win32') {
+    // Windows 本地无法保留可执行位，两侧必须都退化为 100644，否则 strict 更新必然 tree-mismatch。
+    assert.equal(treeShaFromEntries(regular), treeShaFromEntries(exec));
+  } else {
+    assert.notEqual(treeShaFromEntries(regular), treeShaFromEntries(exec));
+  }
   assert.throws(
     () => treeShaFromEntries([{ path: 'SKILL.md', type: 'blob', mode: '100644', sha: 'not-a-sha' }]),
     (error) => error instanceof GitTreeError && error.code === 'invalid-entry',
   );
+});
+
+test('win32 上磁盘侧与 API 侧对含可执行位文件算出一致的 tree SHA', { skip: process.platform !== 'win32' }, () => {
+  // 在 Windows 上 modeOf() 会退化为 100644；flatEntries 仍按 exec 标 100755，
+  // 两侧应算出一致 SHA（这正是 issue #142 里 tree-mismatch 的修复点）。
+  const dir = tempDir();
+  try {
+    writeFiles(dir, MIXED_FIXTURE);
+    assert.equal(gitTreeSha(dir), treeShaFromEntries(flatEntries(MIXED_FIXTURE)));
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 /**

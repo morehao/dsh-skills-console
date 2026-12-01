@@ -71,10 +71,12 @@ function validIsoOrUndefined(value) {
 function normalizeError(error) {
   if (error instanceof InstallerError) return error;
   const code = error?.code || 'install-failed';
-  return new InstallerError(code, error?.message || String(error), {
-    cause: error,
-    status: error?.status ?? null,
-  });
+  // 保留底层错误里的诊断字段（文件数/上限/字节数等），供上层 error.detail 回传。
+  const extra: Record<string, any> = { cause: error, status: error?.status ?? null };
+  for (const key of ['files', 'maxFiles', 'bytes', 'maxBytes', 'mismatched', 'name', 'available']) {
+    if (error && error[key] !== undefined) extra[key] = error[key];
+  }
+  return new InstallerError(code, error?.message || String(error), extra);
 }
 
 export function createInstaller({
@@ -83,6 +85,7 @@ export function createInstaller({
   fetchImpl = fetch,
   token,
   logger = () => {},
+  maxFiles,
 }: any = {}) {
   const authToken = token ?? env.GITHUB_TOKEN ?? env.GH_TOKEN ?? null;
 
@@ -148,7 +151,7 @@ export function createInstaller({
         dest: tarball,
         fetchImpl,
       });
-      const extracted = await extractTarball({ tarball, dest: staging });
+      const extracted = await extractTarball({ tarball, dest: staging, maxFiles });
       const discovered = discoverSkills({ dir: extracted.dir, subpath, repoName: parsed.repo });
       if (discovered.length === 0) {
         throw new InstallerError('no-skills', `${canonicalSource} 里没有找到 SKILL.md`);

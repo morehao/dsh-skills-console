@@ -252,11 +252,20 @@ export async function applyUpdate(ctx: ServiceCtx, { name, token, overwrite = fa
       });
     } catch (error) {
       logger('updates.apply.failed', { name, reason: error?.code || null });
+      // 把可观测的诊断信息一并回传：too-many-files 的实际/上限文件数、tree-mismatch 的差异明细等。
+      const detail: any = { reason: error?.code || null, status: error?.status ?? null };
+      if (Number.isFinite(error?.files)) detail.files = error.files;
+      if (Number.isFinite(error?.maxFiles)) detail.maxFiles = error.maxFiles;
+      if (Number.isFinite(error?.bytes)) detail.bytes = error.bytes;
+      if (Number.isFinite(error?.maxBytes)) detail.maxBytes = error.maxBytes;
+      if (Array.isArray(error?.mismatched)) detail.mismatched = error.mismatched;
       return {
         ok: false,
         code: 'error.skills.update-failed',
-        message: '更新失败；安装器已回滚到操作前状态',
-        detail: { reason: error?.code || null, status: error?.status ?? null },
+        message: error?.message
+          ? `更新失败；安装器已回滚到操作前状态（${error.message}）`
+          : '更新失败；安装器已回滚到操作前状态',
+        detail,
         backup: null,
       };
     }

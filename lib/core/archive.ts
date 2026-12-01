@@ -110,7 +110,11 @@ async function scanArchive({ tarball, gzip, maxFiles, maxBytes }) {
         files += 1;
         bytes += entry.size;
         if (files > maxFiles) {
-          throw new ArchiveError('too-many-files', `文件数超过 ${maxFiles} 上限`, { maxFiles });
+          throw new ArchiveError(
+            'too-many-files',
+            `文件数 ${files} 超过上限 ${maxFiles}（可在插件配置中调高 maxFiles）`,
+            { maxFiles, files },
+          );
         }
         if (bytes > maxBytes) {
           throw new ArchiveError('archive-too-large', `解压总量超过 ${maxBytes} 字节上限`, {
