@@ -178,6 +178,14 @@ AI intro settings (in the plugin `config` of the profile / `cordis.patch.yml`):
 
 The intro length is controlled by the 160-character prompt target. Do not treat `maxOutputTokens` as a length target; lowering it does not save cost, it only leaves a reasoning model no room for visible text.
 
+Install/update extraction limit (also in the plugin `config`):
+
+| Key | Default | Description |
+| --- | --- | --- |
+| `maxFiles` | `10000` | Max file count for one extraction, counted over the **whole repo tarball**. Large design/PPT/doc repos with templates and image assets (tens of thousands of files) exceed it and fail with `too-many-files`; raise it as needed. The 200MB extracted-bytes cap stays as a zip-bomb guard |
+
+> Note: `maxFiles` counts the whole repo (regardless of the `subpath` chosen in a subscription), so a repo whose skill lives in a subdirectory but is padded by docs must still fit the repo-wide count.
+
 ## For other plugins (public API)
 
 Skill install / update is exposed as a stable package API that other dsh plugins or scripts can

@@ -25,6 +25,11 @@ export const name = 'dsh-skills-console';
 export const Config = z.object({
   stateDir: z.string(),
   cacheDir: z.string(),
+  /**
+   * 单次安装/更新解压时允许的最大文件数（整仓 tarball 计数）。默认 10_000。
+   * 带模板/图片资产的大仓库（如 ppt-master 上万文件）需要调高；解压总量 maxBytes 仍兜底防 zip bomb。
+   */
+  maxFiles: z.number().default(10_000),
   intro: z.object({
     enabled: z.boolean().default(true),
     provider: z.string(),
@@ -52,7 +57,10 @@ export function apply(ctx: any, config: any = {}) {
   if (store.readOnly) logger('state.readonly', { problem: store.problem });
 
   const registry = createRegistry({ paths, getState: () => store.state });
-  const installer = createInstaller({ paths, env, logger });
+  // maxFiles 仅在传给安装器时校验：非正整数则退回默认，避免配置写错把安装彻底跑死。
+  const maxFiles =
+    Number.isInteger(config.maxFiles) && config.maxFiles > 0 ? config.maxFiles : undefined;
+  const installer = createInstaller({ paths, env, logger, maxFiles });
 
   /**
    * 本地策略 provider：只报告 `enabled === false` 的 canonical 技能，注册到**每个 live

@@ -1444,13 +1444,41 @@ test('applyUpdate：installer 失败 → update-failed，canonical 不变', asyn
   const before = fs.readFileSync(path.join(paths.canonical, 'alpha', 'SKILL.md'), 'utf8');
 
   installer.install = async () => {
-    throw Object.assign(new Error('tree mismatch'), { code: 'tree-mismatch' });
+    throw Object.assign(new Error('tree mismatch'), {
+      code: 'tree-mismatch',
+      mismatched: [{ name: 'alpha', expected: 'a'.repeat(40), actual: 'b'.repeat(40) }],
+    });
   };
   const result = await service.applyUpdate({ name: 'alpha' });
   assert.equal(result.ok, false);
   assert.equal(result.code, 'error.skills.update-failed');
   assert.equal(result.detail.reason, 'tree-mismatch');
+  // 诊断信息随 detail 回传，不再只有 reason
+  assert.equal(result.detail.mismatched?.[0]?.expected, 'a'.repeat(40));
+  assert.match(result.message, /tree mismatch/);
   assert.equal(fs.readFileSync(path.join(paths.canonical, 'alpha', 'SKILL.md'), 'utf8'), before);
+  assert.equal(store.findInstall('alpha').commit, COMMIT, 'state 基线不能前进');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('applyUpdate：too-many-files 失败时回传实际文件数与上限', async () => {
+  const gh = githubStub();
+  const { root, paths, store, service, installer } = setup({ fetchImpl: gh.fetchImpl });
+  const added = await service.addSubscription({ source: 'morehao/ai-kit' });
+  await service.install({ subscriptionId: added.subscription.id, skills: ['alpha'] });
+
+  installer.install = async () => {
+    throw Object.assign(new Error('文件数 13357 超过上限 10000'), {
+      code: 'too-many-files',
+      files: 13357,
+      maxFiles: 10000,
+    });
+  };
+  const result = await service.applyUpdate({ name: 'alpha' });
+  assert.equal(result.ok, false);
+  assert.equal(result.detail.reason, 'too-many-files');
+  assert.equal(result.detail.files, 13357);
+  assert.equal(result.detail.maxFiles, 10000);
   assert.equal(store.findInstall('alpha').commit, COMMIT, 'state 基线不能前进');
   fs.rmSync(root, { recursive: true, force: true });
 });

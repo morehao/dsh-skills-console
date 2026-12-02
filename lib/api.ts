@@ -135,6 +135,8 @@ export interface SkillsConsoleOptions {
   logger?: (event: string, detail?: Record<string, unknown>) => void;
   /** 测试替身；生产不要传。 */
   installer?: unknown;
+  /** 解压时的最大文件数上限（默认 10_000）。大仓库（模板/图片资产）需要调高。 */
+  maxFiles?: number;
 }
 
 /** 本副本内 headless 实例缓存：同一 stateFile 重复调用不重复建 StateStore。 */
@@ -416,7 +418,8 @@ function createHeadless(
   store.load();
   const registry = createRegistry({ paths, getState: () => store.state });
   const fetchImpl = options.fetch ?? fetch;
-  const installer = options.installer ?? createInstaller({ paths, env, fetchImpl, logger });
+  const installer =
+    options.installer ?? createInstaller({ paths, env, fetchImpl, logger, maxFiles: options.maxFiles });
   const service = createService({ paths, store, registry, installer, logger, env, fetchImpl });
   // load() 后重读一次：做 state 文件侧迁移与旧哈希重基线。**不**跑 reconcileInvocations（会改 SKILL.md）。
   service.reloadState();
