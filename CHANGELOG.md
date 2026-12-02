@@ -1,12 +1,12 @@
 # Changelog
 
-## [Unreleased]
+## [v0.8.16] - 2026-12-02
 
 ### Fixes
 
-- **install/update**: 大仓库（上万文件）不再固定失败。`DEFAULT_MAX_FILES`（10_000）可通过新增的插件配置 `maxFiles` 调高，`installer` 透传给 `extractTarball`；解压总量 200MB 上限仍兜底防 zip bomb。#142
-- **update (Windows)**: 修复含可执行位文件的仓库在 win32 上稳定 `tree-mismatch`。`git-tree` 在 win32 上把 `modeOf` 与 `normalizeEntryMode` 统一退化为 `100644`，只比内容 + 结构与上游对齐。#142
-- **update**: 失败回传更有用——`detail` 带上 `maxFiles`/实际文件数、`mismatched[]` 差异明细，`message` 附带底层原因，不再只有 `reason`。#142
+- **installer**: 支持大仓库安装 & 修复 Windows tree-mismatch (#142) (#143)
+
+**Full Changelog**: https://github.com/morehao/dsh-skills-console/compare/v0.8.15...v0.8.16
 
 ## [v0.8.15] - 2026-11-13
 
