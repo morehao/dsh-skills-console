@@ -191,7 +191,7 @@ export function apply(ctx: any, config: any = {}) {
   });
 
   const handler = createRoutes({ service, pluginUpdate, logger });
-  ctx.effect(() => ctx.webServer.register({ kind: 'prefix', path: ROUTE_PREFIX, handler }), 'dsh-skills-console:routes');
+  ctx.effect(() => ctx.webServer.register({ kind: 'prefix', path: ROUTE_PREFIX, handler, auth: 'required' }), 'dsh-skills-console:routes');
   ctx.effect(() => () => policies.dispose(), 'dsh-skills-console:policy');
 
   // 定时上游检测：复用宿主 timer 服务（`@deepseek-ai/cordis-plugin-timer`）。
