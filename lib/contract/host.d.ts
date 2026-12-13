@@ -11,7 +11,7 @@ export interface HostContext {
   /** 注册一个 cordis 服务（可选能力；旧宿主可能没有）。 */
   provide?(name: string, value: unknown): void;
   webServer: {
-    register(options: { kind: 'prefix'; path: string; handler: unknown }): unknown;
+    register(options: { kind: 'prefix'; path: string; handler: unknown; auth?: 'anonymous' | 'required' | 'deny' }): unknown;
   };
 }
 
