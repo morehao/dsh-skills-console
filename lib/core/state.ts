@@ -17,9 +17,20 @@ import { writeFileAtomicSync } from '@morehao/dsh-plugin-kit/fs';
  */
 export const STATE_VERSION = 4;
 
+/**
+ * 内容哈希排序口径的版本（持久化在 `state.hashOrderVersion`）：
+ * - 0：老 state 缺省值，还没按新口径做过一次性重基线；
+ * - 2：UTF-16 code unit 序（见 hash.ts 的 comparePaths）。旧口径 v0.6.x 之前是隐式的
+ *   locale collation，不占版本号。
+ * `rebaselineHashes` 跑完一次后把 2 写进 state；之后的启动据此直接跳过，不必每次都把
+ * 所有技能目录全量重读做 sha256（101 条技能 ≈ 1751 个文件 / 157MB）。
+ */
+export const HASH_ORDER_VERSION = 2;
+
 export function emptyState() {
   return {
     version: STATE_VERSION,
+    hashOrderVersion: 0,
     settings: {
       exportTargets: [],
       placement: 'settings',

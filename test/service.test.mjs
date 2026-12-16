@@ -9,7 +9,7 @@ import { createService, ServiceError } from '../dist/core/service.js';
 import { contentHash, contentHashWith, localeComparator } from '../dist/core/hash.js';
 import { hashWithoutInvocation } from '../dist/core/invocation.js';
 import { gitTreeSha, treeShaFromEntries } from '../dist/core/git-tree.js';
-import { StateStore } from '../dist/core/state.js';
+import { StateStore, HASH_ORDER_VERSION } from '../dist/core/state.js';
 import { createShadow } from '../dist/core/shadow.js';
 import { snapshotId } from '../dist/core/updates.js';
 import { writeTarFixture } from './helpers/tar-fixture.mjs';
@@ -1686,6 +1686,36 @@ test('旧 locale 哈希基线：内容真的改过时保留基线，继续提示
 
   const row = (await service.getState({})).installs.find((item) => item.name === 'alpha');
   assert.equal(row.status, 'locally-modified');
+  fs.rmSync(root, { recursive: true, force: true });
+});
+
+test('旧 locale 哈希基线：重基线完成后持久标记，后续启动不再全量重读技能', async () => {
+  const { root, paths, store, service } = setup();
+  await service.install({ source: 'morehao/ai-kit', skills: ['alpha'] });
+  const dir = path.join(paths.canonical, 'alpha');
+  fs.writeFileSync(path.join(dir, 'script.md'), 'script');
+  fs.writeFileSync(path.join(dir, '什么是token.html'), 'html');
+  const legacy = contentHashWith(dir, null, localeComparator('en'));
+  store.update((draft) => {
+    draft.installs.find((row) => row.name === 'alpha').installedHash = legacy;
+  });
+
+  service.ensureMigrated();
+  assert.equal(store.state.hashOrderVersion, HASH_ORDER_VERSION, '重基线跑完要把口径版本写进 state');
+  assert.equal(store.findInstall('alpha').installedHash, contentHash(dir));
+
+  // 模拟下一次进程启动：重新加载同一份 state，并新建一个 service 实例。
+  // 人为把基线改回旧口径值：如果启动时还在跑重基线，它会被「修好」；标记生效则保持原样。
+  store.update((draft) => {
+    draft.installs.find((row) => row.name === 'alpha').installedHash = legacy;
+  });
+  const reloaded = new StateStore(paths);
+  reloaded.load();
+  assert.equal(reloaded.state.hashOrderVersion, HASH_ORDER_VERSION, '口径版本要随 state 持久化');
+  const registry = createRegistry({ paths, getState: () => reloaded.state });
+  const nextLaunch = createService({ paths, store: reloaded, registry, logger: () => {}, env: process.env });
+  nextLaunch.ensureMigrated();
+  assert.equal(reloaded.findInstall('alpha').installedHash, legacy, '已标记完成的启动不再做重基线');
   fs.rmSync(root, { recursive: true, force: true });
 });
 
