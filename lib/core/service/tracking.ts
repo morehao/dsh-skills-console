@@ -7,6 +7,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { contentHash } from '../hash.js';
+import { HASH_ORDER_VERSION } from '../state.js';
 import { readLock, scanCanonical } from '../inventory.js';
 import { inspectPark, hashWithoutInvocation, matchesLegacyHash } from '../invocation.js';
 import { parseSource, snapshotId } from '../updates.js';
@@ -100,7 +101,7 @@ export function reconcileTracking(ctx: ServiceCtx, lock) {
  * 停用（parked）期间的技能也跳过：那时 SKILL.md 已改名、目录里多了 marker，
  * 基线由 unpark 重放。
  */
-export function rebaselineHashes(ctx: ServiceCtx) {
+export function rebaselineHashes(ctx: ServiceCtx): { rebaselined: any[]; unresolved: any[]; skipped?: string } {
   const store = ctx.store;
   const rebaselined: any[] = [];
   const unresolved: any[] = [];
@@ -176,11 +177,18 @@ export function effectiveSubscription(ctx: ServiceCtx, install, lock: any = null
 }
 
 // 每个进程只跑一次：写盘后新基线自洽，不必（也不该）每次请求都试旧口径。
+// 重基线完成后把口径版本写进 state，之后的进程启动直接跳过：这项迁移是一次性的，
+// 但每次启动都把全部技能目录重读一遍做 sha256 会白白烧掉数秒（157MB 同步读盘）。
 export function ensureHashBaseline(ctx: ServiceCtx) {
   if (ctx.runtime.hashBaselineChecked || ctx.store.readOnly || ctx.runtime.enqueue.pending() > 0) return;
   ctx.runtime.hashBaselineChecked = true;
+  if (state(ctx).hashOrderVersion === HASH_ORDER_VERSION) return;
   try {
-    rebaselineHashes(ctx);
+    const result = rebaselineHashes(ctx);
+    if (result.skipped === 'read-only') return;
+    ctx.store.update((draft) => {
+      draft.hashOrderVersion = HASH_ORDER_VERSION;
+    });
   } catch (error) {
     ctx.logger('state.hash-order.rebaseline.failed', { message: error?.message || String(error) });
   }
