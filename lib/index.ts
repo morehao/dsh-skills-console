@@ -1,4 +1,5 @@
 import z from '@deepseek-ai/schemastery';
+import fs from 'node:fs';
 import { API_VERSION, createPublicApi } from './api.js';
 import { registerRuntime } from './runtime-registry.js';
 import { createInstaller } from './core/installer.js';
@@ -111,11 +112,14 @@ export function apply(ctx: any, config: any = {}) {
     const rows: any[] = [];
     for (const workspace of workspaces.list()) {
       try {
-        if ((await workspace.status()) !== 'ok') continue;
+        // DSH 0.4.0 起 `workspace.path` / `workspace.status()` 已移除，工作区改由环境持有目录
+        // （v0.4.0-alpha.1/workspace-environment）：主目录取默认环境，存在性用 fs 自查。
+        const path = workspaces.environments.mainDirectory(workspace.defaultEnvironmentId);
+        if (!fs.statSync(path).isDirectory()) continue;
+        rows.push({ id: workspace.id, title: workspace.title, path });
       } catch {
         continue;
       }
-      rows.push({ id: workspace.id, title: workspace.title, path: workspace.path });
     }
     return rows;
   };
@@ -197,7 +201,8 @@ export function apply(ctx: any, config: any = {}) {
   // 定时上游检测：复用宿主 timer 服务（`@deepseek-ai/cordis-plugin-timer`）。
   // 它是可选服务——宿主没装时静默降级为「只有手动检查」，其余功能不受影响。
   // `timer.interval` 内部走 ctx.effect，插件卸载时会自动 clearInterval，不会泄漏。
-  const timer = ctx.get('timer');
+  // DSH 0.4.0 起服务键是 `std:timer`（v0.4.0-alpha.2/cordis-std-timer）：`timer` 取不到。
+  const timer = ctx.get('std:timer');
   if (timer && typeof timer.interval === 'function') {
     const AUTO_CHECK_MS = 6 * 60 * 60 * 1000;
     ctx.effect(
