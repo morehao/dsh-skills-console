@@ -23,7 +23,7 @@ function fakeCtx() {
     },
   };
   const services = {
-    timer,
+    'std:timer': timer,
     webServer: { register: () => ({ dispose() {} }) },
   };
   const ctx = {
@@ -86,7 +86,7 @@ test('apply：没有 timer 服务时静默降级，不注册任何定时器', ()
   const { ctx } = fakeCtx();
   // 去掉 timer 服务
   const origGet = ctx.get;
-  ctx.get = (name) => (name === 'timer' ? undefined : origGet(name));
+  ctx.get = (name) => (name === 'std:timer' ? undefined : origGet(name));
   try {
     assert.doesNotThrow(() => apply(ctx, {}));
   } finally {
